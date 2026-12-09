@@ -1,12 +1,12 @@
 {
   "inbox-zero": {
     "url": "https://github.com/elie222/inbox-zero.git",
-    "revision": "10cb2416aead0359e02341cc48f92dfd8deb870d",
+    "revision": "cbbd824a8bdb8c59d979d920094589c84be60ea7",
     "patch": "integration/inbox-zero.patch"
   },
   "thunderbird-cli": {
     "url": "https://github.com/vitalio-sh/thunderbird-cli.git",
-    "revision": "465613daecb3228cc588ba90c77f395d9c92e375",
+    "revision": "ee7a0a1b8093e2715189ff681a893b4b2255c88f",
     "patch": "integration/thunderbird-cli.patch"
   }
 }
