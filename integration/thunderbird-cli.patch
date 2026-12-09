@@ -1,16 +1,29 @@
 diff --git a/bridge/bridge.js b/bridge/bridge.js
-index 573f5f4..67b0a20 100755
+index 2233d4d..16bac13 100755
 --- a/bridge/bridge.js
 +++ b/bridge/bridge.js
-@@ -27,6 +27,7 @@ import { createServer } from "http";
+@@ -31,13 +31,18 @@ import { createServer } from "http";
  import { isIP } from "net";
  import { WebSocketServer } from "ws";
  import { randomUUID, timingSafeEqual } from "crypto";
 +import { isReadOnlyRoute } from "./read-only.js";
  
- const HTTP_PORT = parseInt(process.argv.find((_, i, a) => a[i - 1] === "--port") || "7700");
- const WS_PORT = parseInt(process.argv.find((_, i, a) => a[i - 1] === "--ws-port") || "7701");
-@@ -55,6 +56,13 @@ if (RAW_AUTH_TOKEN !== undefined && RAW_AUTH_TOKEN.trim() === "") {
+-// Refuse unknown flags rather than silently ignoring them (e.g. a misremembered --read-only).
++// Refuse unknown flags rather than silently ignoring them.
+ for (let i = 2; i < process.argv.length; i += 2) {
+   const flag = process.argv[i], value = process.argv[i + 1] || "";
++  if (["--read-only", "--inbox-zero"].includes(flag)) {
++    i -= 1;
++    continue;
++  }
+   if (!["--port", "--ws-port"].includes(flag) || !/^\d+$/.test(value) ||
+       Number(value) < 1 || Number(value) > 65535) {
+-    console.error("[bridge] Supported arguments: --port <1-65535> --ws-port <1-65535>");
++    console.error("[bridge] Supported arguments: --port <1-65535> --ws-port <1-65535> --read-only --inbox-zero");
+     process.exit(1);
+   }
+ }
+@@ -72,6 +77,13 @@ if (RAW_AUTH_TOKEN !== undefined && RAW_AUTH_TOKEN.trim() === "") {
    process.exit(1);
  }
  const AUTH_TOKEN = RAW_AUTH_TOKEN ?? null;
@@ -24,20 +37,22 @@ index 573f5f4..67b0a20 100755
  
  function isAuthorized(req) {
    if (!AUTH_TOKEN) return true;
-@@ -125,6 +133,12 @@ const wss = new WebSocketServer({
+@@ -160,6 +172,14 @@ const wss = new WebSocketServer({
        console.error(`[bridge] Rejected WebSocket connection from web origin ${req.headers.origin}`);
-       return false;
+       return done(false, 403, "Forbidden");
      }
 +    if (WS_AUTH_TOKEN) {
 +      const token = new URL(req.url, "http://127.0.0.1").searchParams.get("token") || "";
 +      const actual = Buffer.from(token);
 +      const expected = Buffer.from(WS_AUTH_TOKEN);
-+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return false;
++      if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
++        return done(false, 401, "Unauthorized");
++      }
 +    }
-     return true;
+     done(true);
    },
  });
-@@ -248,6 +262,13 @@ const httpServer = createServer(async (req, res) => {
+@@ -321,6 +341,13 @@ const httpServer = createServer(async (req, res) => {
      return;
    }
  
@@ -51,7 +66,7 @@ index 573f5f4..67b0a20 100755
    // Bridge status endpoint (doesn't need extension)
    if (req.url === "/bridge/status") {
      const status = {
-@@ -256,6 +277,8 @@ const httpServer = createServer(async (req, res) => {
+@@ -329,6 +356,8 @@ const httpServer = createServer(async (req, res) => {
        httpPort: HTTP_PORT,
        wsPort: WS_PORT,
        defaultTimeoutMs: DEFAULT_TIMEOUT,
@@ -60,31 +75,27 @@ index 573f5f4..67b0a20 100755
      };
      res.writeHead(200);
      res.end(JSON.stringify(status));
-@@ -264,7 +287,14 @@ const httpServer = createServer(async (req, res) => {
- 
+@@ -338,16 +367,18 @@ const httpServer = createServer(async (req, res) => {
    // Read body
-   let body = "";
--  for await (const chunk of req) body += chunk;
-+  for await (const chunk of req) {
-+    body += chunk;
-+    if (Buffer.byteLength(body) > 16384) {
-+      res.writeHead(413);
-+      res.end(JSON.stringify({ error: "Request too large", code: "INVALID_ARGS" }));
-+      return;
-+    }
-+  }
- 
-   let parsedBody = null;
-   if (body.trim()) {
-@@ -282,7 +312,7 @@ const httpServer = createServer(async (req, res) => {
-   const headerTimeout = req.headers["x-tb-timeout"];
-   if (headerTimeout) {
-     const parsed = parseInt(headerTimeout);
--    if (parsed > 0) timeoutMs = parsed;
-+    if (parsed > 0) timeoutMs = Math.min(parsed, DEFAULT_TIMEOUT);
-   }
- 
-   // Forward to extension
+   // Capped: an unbounded read lets any local caller grow the heap until the daemon dies.
+   // Collect bytes and decode once: a UTF-8 character can span two network chunks.
++  // The locked-down Inbox Zero and read-only modes only ever receive small JSON bodies.
++  const bodyLimit = READ_ONLY || INBOX_ZERO ? 16384 : MAX_BODY_BYTES;
+   const chunks = [];
+   let received = 0;
+   try {
+     for await (const chunk of req) {
+       received += chunk.length;
+-      if (received > MAX_BODY_BYTES) {
++      if (received > bodyLimit) {
+         // Answer first, then drop the connection; destroying it up front truncates the reply.
+         res.writeHead(413, { Connection: "close" });
+         res.end(
+-          JSON.stringify({ error: `Request body exceeds ${MAX_BODY_BYTES} bytes`, code: "INVALID_ARGS" }),
++          JSON.stringify({ error: `Request body exceeds ${bodyLimit} bytes`, code: "INVALID_ARGS" }),
+           () => req.socket?.destroy()
+         );
+         return;
 diff --git a/bridge/read-only.js b/bridge/read-only.js
 new file mode 100644
 index 0000000..26569dc
