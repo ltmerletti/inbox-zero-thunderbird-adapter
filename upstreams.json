@@ -1,7 +1,7 @@
 {
   "inbox-zero": {
     "url": "https://github.com/elie222/inbox-zero.git",
-    "revision": "cbbd824a8bdb8c59d979d920094589c84be60ea7",
+    "revision": "c67e432e61312fd4529793dca161edc0e7d43a9c",
     "patch": "integration/inbox-zero.patch"
   },
   "thunderbird-cli": {
