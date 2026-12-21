@@ -1,5 +1,5 @@
 diff --git a/apps/web/.env.example b/apps/web/.env.example
-index c80decc1a..764baa1d9 100644
+index ccea8d2a8..5ee03626f 100644
 --- a/apps/web/.env.example
 +++ b/apps/web/.env.example
 @@ -1,3 +1,8 @@
@@ -26,7 +26,7 @@ index a6fcff3c7..404c84dc7 100644
      userLabels,
      isLoading: isLoadingLabels,
 diff --git a/apps/web/app/(app)/[emailAccountId]/mail/ListToolbar.tsx b/apps/web/app/(app)/[emailAccountId]/mail/ListToolbar.tsx
-index 9c66a8c40..7ce0e5ca4 100644
+index 9d3e55595..f315835cd 100644
 --- a/apps/web/app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 +++ b/apps/web/app/(app)/[emailAccountId]/mail/ListToolbar.tsx
 @@ -16,6 +16,7 @@ import {
@@ -37,7 +37,7 @@ index 9c66a8c40..7ce0e5ca4 100644
    MailIcon,
    MailOpenIcon,
    MoreHorizontalIcon,
-@@ -113,6 +114,7 @@ export type ListToolbarProps = {
+@@ -112,6 +113,7 @@ export type ListToolbarProps = {
    onLabelSelected?: () => void;
    /** Omitted when there's no split the senders could join. */
    onAddToSplitSelected?: () => void;
@@ -53,7 +53,7 @@ index 9c66a8c40..7ce0e5ca4 100644
    onClearSelection,
    onOpenMailNav,
  }: ListToolbarProps) {
-@@ -261,6 +264,19 @@ export const ListToolbar = memo(function ListToolbar({
+@@ -265,6 +268,19 @@ export const ListToolbar = memo(function ListToolbar({
              </button>
            </Tooltip>
  
@@ -74,10 +74,10 @@ index 9c66a8c40..7ce0e5ca4 100644
              <Tooltip shortcuts={["label"]}>
                <button
 diff --git a/apps/web/app/(app)/[emailAccountId]/mail/MailShell.tsx b/apps/web/app/(app)/[emailAccountId]/mail/MailShell.tsx
-index 72f746184..6c9164ed1 100644
+index 72011be49..82616b0f7 100644
 --- a/apps/web/app/(app)/[emailAccountId]/mail/MailShell.tsx
 +++ b/apps/web/app/(app)/[emailAccountId]/mail/MailShell.tsx
-@@ -189,6 +189,7 @@ export function MailShell() {
+@@ -190,6 +190,7 @@ export function MailShell() {
    const { data: accountsData } = useAccounts();
    const isGoogle = isGoogleProvider(provider);
    const isOutlook = isMicrosoftProvider(provider);
@@ -85,7 +85,7 @@ index 72f746184..6c9164ed1 100644
    const { userLabels } = useEmailLabels();
    const { userLabels: allLabels } = useLabels();
    const { folders } = useFolders(provider);
-@@ -1253,6 +1254,7 @@ export function MailShell() {
+@@ -1264,6 +1265,7 @@ export function MailShell() {
    );
  
    useEffect(() => {
@@ -93,7 +93,7 @@ index 72f746184..6c9164ed1 100644
      if (!openReaderThreadKey) {
        readAttemptedForOpenThread.current = null;
        return;
-@@ -1275,6 +1277,7 @@ export function MailShell() {
+@@ -1286,6 +1288,7 @@ export function MailShell() {
      readAttemptedForOpenThread.current = openThreadKey;
      markRead([openThreadKey]);
    }, [
@@ -101,30 +101,47 @@ index 72f746184..6c9164ed1 100644
      isOpenThreadUnread,
      markRead,
      openMessages.length,
-@@ -1344,6 +1347,13 @@ export function MailShell() {
-     currentLabelTargets.every(
+@@ -1359,6 +1362,7 @@ export function MailShell() {
+     const provider = readerEmailAccount?.account.provider;
+     const supportsLabels =
+       isGoogleProvider(provider) || isMicrosoftProvider(provider);
++    const supportsMove = supportsLabels || provider === "thunderbird";
+     const openPicker = (mode: "label" | "move") => {
+       if (!openThreadKey || !openThreadSelection) return;
+       setLabelPicker({
+@@ -1383,7 +1387,7 @@ export function MailShell() {
+           return setReadState(ids, false);
+         }, false),
+       label: supportsLabels ? () => openPicker("label") : undefined,
+-      move: supportsLabels ? () => openPicker("move") : undefined,
++      move: supportsMove ? () => openPicker("move") : undefined,
+       snooze: (until: Date) => run((ids) => snooze(ids, until)),
+       openSnooze: () => {
+         if (openThreadSelection)
+@@ -1438,6 +1442,13 @@ export function MailShell() {
+     currentThreadTargets.every(
        (target) => target.emailAccountId === labelAccountId,
      );
 +  const canMove =
 +    canLabel ||
-+    (currentLabelTargets.length > 0 &&
++    (currentThreadTargets.length > 0 &&
 +      labelAccount?.account.provider === "thunderbird" &&
-+      currentLabelTargets.every(
++      currentThreadTargets.every(
 +        (target) => target.emailAccountId === labelAccountId,
 +      ));
    const openLabelPicker = useStableCallback(() => {
      if (canLabel)
        setLabelPicker({
-@@ -1353,7 +1363,7 @@ export function MailShell() {
+@@ -1448,7 +1459,7 @@ export function MailShell() {
        });
    });
    const openMovePicker = useStableCallback(() => {
 -    if (canLabel)
 +    if (canMove)
        setLabelPicker({
+         source: "context",
          mode: "move",
-         threadKeys: actionTargets.map((target) => target.key),
-@@ -1424,7 +1434,7 @@ export function MailShell() {
+@@ -1520,7 +1531,7 @@ export function MailShell() {
          markRead: markReadTargets,
          markSpam: markSpamTargets,
          markUnread: markUnreadTargets,
@@ -133,7 +150,7 @@ index 72f746184..6c9164ed1 100644
          openExternal:
            isReaderTarget && openExternalUrl
              ? () =>
-@@ -1462,6 +1472,7 @@ export function MailShell() {
+@@ -1561,6 +1572,7 @@ export function MailShell() {
        canLabel,
        canAddToSplit,
        openSplitPicker,
@@ -141,7 +158,7 @@ index 72f746184..6c9164ed1 100644
        isReaderTarget,
        allStarred,
        starTargets,
-@@ -1744,7 +1755,7 @@ export function MailShell() {
+@@ -1847,7 +1859,7 @@ export function MailShell() {
        extendSelectionDown: () => extendSelection(1),
        extendSelectionUp: () => extendSelection(-1),
        label: canLabel ? openLabelPicker : undefined,
@@ -150,7 +167,7 @@ index 72f746184..6c9164ed1 100644
        archive: archiveShortcut,
        star: starTargets,
        markSpam: markSpamTargets,
-@@ -1916,10 +1927,10 @@ export function MailShell() {
+@@ -2019,10 +2031,10 @@ export function MailShell() {
    );
    const searchFolders = useMemo(
      () =>
@@ -163,7 +180,7 @@ index 72f746184..6c9164ed1 100644
    );
    // With the sidebar collapsed to its rail, this is the only sign that the
    // list isn't the inbox.
-@@ -2303,7 +2314,7 @@ export function MailShell() {
+@@ -2406,7 +2418,7 @@ export function MailShell() {
                  searchFolders={searchFolders}
                  searchVariant={getMailSearchVariant({
                    isAllAccounts,
@@ -172,7 +189,7 @@ index 72f746184..6c9164ed1 100644
                  })}
                  onToggleLayout={toggleLayout}
                  expandedPreview={expandedPreview}
-@@ -2347,6 +2358,11 @@ export function MailShell() {
+@@ -2451,6 +2463,11 @@ export function MailShell() {
                  onAddToSplitSelected={
                    canAddToSplit ? openSplitPicker : undefined
                  }
@@ -184,15 +201,6 @@ index 72f746184..6c9164ed1 100644
                  onClearSelection={selection.clear}
                />
                <div data-split-cycle-zone className="contents">
-@@ -2532,7 +2548,7 @@ export function MailShell() {
-                 onMarkSpam={markSpamTargets}
-                 onDelete={trashTargets}
-                 onLabel={canLabel ? openLabelPicker : undefined}
--                onMove={canLabel ? openMovePicker : undefined}
-+                onMove={canMove ? openMovePicker : undefined}
-                 onTranslate={translateOpenThread}
-                 onComment={openTeamComments}
-                 onPrint={printOpenThread}
 diff --git a/apps/web/app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx b/apps/web/app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
 index d0d406a69..a093af22b 100644
 --- a/apps/web/app/(app)/[emailAccountId]/mail/MailShellSidebar.tsx
@@ -286,10 +294,10 @@ index 000000000..7358d4363
 +  );
 +}
 diff --git a/apps/web/app/(landing)/login/page.tsx b/apps/web/app/(landing)/login/page.tsx
-index 40d2c821b..9a718c518 100644
+index e6a3461f3..565ac6924 100644
 --- a/apps/web/app/(landing)/login/page.tsx
 +++ b/apps/web/app/(landing)/login/page.tsx
-@@ -3,6 +3,8 @@ import type { Metadata } from "next";
+@@ -5,6 +5,8 @@ import { cookies } from "next/headers";
  import { redirect } from "next/navigation";
  import Link from "next/link";
  import { LoginForm } from "@/app/(landing)/login/LoginForm";
@@ -298,7 +306,7 @@ index 40d2c821b..9a718c518 100644
  import {
    getEmailAlreadyLinkedDescription,
    getRequiresReconsentDescription,
-@@ -54,6 +56,7 @@ export default async function AuthenticationPage(props: {
+@@ -68,6 +70,7 @@ export default async function AuthenticationPage(props: {
            </p>
          </div>
          <div className="mt-4">
@@ -355,10 +363,10 @@ index 9c494ac8e..e1f4d511d 100644
            {env.NEXT_PUBLIC_DUB_REFER_DOMAIN && (
              <DubAnalytics
 diff --git a/apps/web/env.ts b/apps/web/env.ts
-index cb59271e2..3c24c100c 100644
+index 8d30a351b..8eec8442a 100644
 --- a/apps/web/env.ts
 +++ b/apps/web/env.ts
-@@ -62,6 +62,9 @@ const parsedEnv = createEnv({
+@@ -61,6 +61,9 @@ const parsedEnv = createEnv({
      ),
  
      AUTH_SECRET: z.string().optional(),
@@ -514,10 +522,10 @@ index b5122637c..32775fc93 100644
  
  export async function assessUser({
 diff --git a/apps/web/utils/auth.ts b/apps/web/utils/auth.ts
-index 79d85eb13..028c148d5 100644
+index f0b5159fc..393b17af9 100644
 --- a/apps/web/utils/auth.ts
 +++ b/apps/web/utils/auth.ts
-@@ -50,6 +50,7 @@ import { mobileAuthProviderCompletion } from "@/utils/mobile-auth/provider-compl
+@@ -51,6 +51,7 @@ import { mobileAuthProviderCompletion } from "@/utils/mobile-auth/provider-compl
  import { nativeAuthPlugin } from "@/utils/mobile-auth/native-auth-plugin";
  import { clearAccountDisconnectedErrorIfResolved } from "@/utils/error-messages";
  import { getEnabledLoginProviders } from "@/utils/oauth/login-providers";
@@ -525,7 +533,7 @@ index 79d85eb13..028c148d5 100644
  import { getAppleClientSecret } from "@/utils/auth/apple-client-secret";
  import { reconcileMicrosoftAccountSubject } from "@/utils/auth/microsoft-account-subject";
  import { getScimOptions, assertScimUserActive } from "@/utils/auth/scim";
-@@ -267,7 +268,8 @@ export const betterAuthConfig = betterAuth({
+@@ -268,7 +269,8 @@ export const betterAuthConfig = betterAuth({
    ],
    secret: env.AUTH_SECRET || env.NEXTAUTH_SECRET,
    emailAndPassword: {
@@ -536,10 +544,10 @@ index 79d85eb13..028c148d5 100644
    database: prismaAdapter(prisma, {
      provider: "postgresql",
 diff --git a/apps/web/utils/email/provider.ts b/apps/web/utils/email/provider.ts
-index 7b58d8e02..a6e31f23c 100644
+index 9e3018a77..dc6ef94e2 100644
 --- a/apps/web/utils/email/provider.ts
 +++ b/apps/web/utils/email/provider.ts
-@@ -10,6 +10,10 @@ import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
+@@ -15,6 +15,10 @@ import { toRateLimitProvider } from "@/utils/email/rate-limit-mode-error";
  import { recordEmailAccountProviderIssue } from "@/utils/email/provider-health";
  import type { Logger } from "@/utils/logger";
  import { flushLoggerSafely } from "@/utils/logger-flush";
@@ -550,9 +558,9 @@ index 7b58d8e02..a6e31f23c 100644
  
  export async function createEmailProvider({
    emailAccountId,
-@@ -20,6 +24,36 @@ export async function createEmailProvider({
-   provider: string;
-   logger: Logger;
+@@ -31,6 +35,36 @@ export async function createEmailProvider({
+   gmailClient?: gmail_v1.Gmail;
+   rateLimitState?: EmailProviderRateLimitState | null;
  }): Promise<EmailProvider> {
 +  if (provider === "thunderbird") {
 +    if (!isLocalThunderbirdEnabled())
@@ -1641,10 +1649,10 @@ index 000000000..74b9c8366
 +  };
 +}
 diff --git a/apps/web/utils/email/types.ts b/apps/web/utils/email/types.ts
-index 2493a4620..4bd88a49f 100644
+index 4c3274a9d..98fd74714 100644
 --- a/apps/web/utils/email/types.ts
 +++ b/apps/web/utils/email/types.ts
-@@ -439,7 +439,7 @@ export interface EmailProvider {
+@@ -450,7 +450,7 @@ export interface EmailProvider {
      ownerEmail: string,
      folderName: string,
    ): Promise<void>;
@@ -1728,10 +1736,10 @@ index 40c8281fa..6db035d91 100644
          return executeSend(provider, accountId, operation);
        }
 diff --git a/apps/web/utils/mail-api/source.ts b/apps/web/utils/mail-api/source.ts
-index 8c43e4e47..6ad3d1fe7 100644
+index e1c574afd..fbc985fce 100644
 --- a/apps/web/utils/mail-api/source.ts
 +++ b/apps/web/utils/mail-api/source.ts
-@@ -78,7 +78,8 @@ export function createEmailProviderMailboxSource(input: {
+@@ -86,7 +86,8 @@ export function createEmailProviderMailboxSource(input: {
              provider.localMailSyncStrategy === "folder-delta"
                ? "folder_delta"
                : "account_history",
@@ -1741,7 +1749,7 @@ index 8c43e4e47..6ad3d1fe7 100644
            maxPageSize,
            maxHydrationBatch: 20,
          },
-@@ -154,7 +155,8 @@ export function createEmailProviderMailboxSource(input: {
+@@ -167,7 +168,8 @@ export function createEmailProviderMailboxSource(input: {
                bootstrapId: "mailbox",
                scopeId: token.scopeId ?? "primary",
                changes,
@@ -1751,7 +1759,7 @@ index 8c43e4e47..6ad3d1fe7 100644
                bodies,
                nextPage: JSON.stringify({
                  afterMs: token.afterMs ?? 0,
-@@ -173,7 +175,8 @@ export function createEmailProviderMailboxSource(input: {
+@@ -188,7 +190,8 @@ export function createEmailProviderMailboxSource(input: {
              bootstrapId: "mailbox",
              scopeId: token.scopeId ?? "primary",
              changes,
@@ -1761,18 +1769,16 @@ index 8c43e4e47..6ad3d1fe7 100644
              bodies,
              nextPage: null,
              catchUpFrom: await finalCatchUpFrom({
-@@ -238,7 +241,10 @@ export function createEmailProviderMailboxSource(input: {
+@@ -284,7 +287,8 @@ export function createEmailProviderMailboxSource(input: {
+                 scopeId: position.streamId,
+               })),
              ],
-             // Delta pages carry metadata only, so a body-derived flag such as
-             // a meeting invitation must not stand in for the body.
--            requiredHydration: patches.map((patch) => patch.key),
+-            requiredHydration,
 +            requiredHydration:
-+              provider.name === "thunderbird"
-+                ? []
-+                : patches.map((patch) => patch.key),
++              provider.name === "thunderbird" ? [] : requiredHydration,
+             ...(bodies.length > 0 ? { bodies } : {}),
              roundComplete: !page.hasMore,
            },
-         };
 diff --git a/apps/web/utils/mail-engine/MailEngineHost.tsx b/apps/web/utils/mail-engine/MailEngineHost.tsx
 index 00ac06a4c..151b196ae 100644
 --- a/apps/web/utils/mail-engine/MailEngineHost.tsx
@@ -1792,7 +1798,7 @@ index 00ac06a4c..151b196ae 100644
      let published: MailClient | undefined;
      let stage: MailEngineStartupStage =
 diff --git a/apps/web/utils/mail-engine/create-browser-engine.ts b/apps/web/utils/mail-engine/create-browser-engine.ts
-index ad89f6cda..7d23a0b32 100644
+index c9495ea7e..76bdae0d6 100644
 --- a/apps/web/utils/mail-engine/create-browser-engine.ts
 +++ b/apps/web/utils/mail-engine/create-browser-engine.ts
 @@ -18,7 +18,7 @@ import { MailEngineStartupError } from "./startup-error";
@@ -1844,7 +1850,7 @@ index bd4dd3576..ea6e35a3d 100644
      };
      stage = "account-init";
 diff --git a/apps/web/utils/mail-engine/tab-channel.ts b/apps/web/utils/mail-engine/tab-channel.ts
-index 51e6c532a..2afd4d549 100644
+index 7ec964e10..0578038e8 100644
 --- a/apps/web/utils/mail-engine/tab-channel.ts
 +++ b/apps/web/utils/mail-engine/tab-channel.ts
 @@ -18,7 +18,7 @@ export type TabMailMessage =
@@ -1856,7 +1862,7 @@ index 51e6c532a..2afd4d549 100644
      }
    | { type: "ready" }
    | { type: "owner"; accountId: string; ownerId: string }
-@@ -66,7 +66,7 @@ export function bindTabMailOwner(input: {
+@@ -115,7 +115,7 @@ export function bindTabMailOwner(input: {
    bus: TabMailBus;
    ensureAccount?: (input: {
      accountId: string;
@@ -1864,8 +1870,8 @@ index 51e6c532a..2afd4d549 100644
 +    provider: "google" | "microsoft" | "thunderbird";
    }) => Promise<void>;
  }): () => void {
-   const ownerId = crypto.randomUUID();
-@@ -162,7 +162,7 @@ export function disposeTabFollowerClient(client: MailClient) {
+   let state: TabOwnerState = {
+@@ -226,7 +226,7 @@ export function disposeTabFollowerClient(client: MailClient) {
  
  export function createTabFollowerClient(input: {
    accountId: string;
@@ -1873,8 +1879,8 @@ index 51e6c532a..2afd4d549 100644
 +  provider?: "google" | "microsoft" | "thunderbird";
    bus: TabMailBus;
  }): MailClient {
-   let ownerId: string | undefined;
-@@ -371,7 +371,7 @@ function announceOwner(
+   let state: TabFollowerState = {
+@@ -510,7 +510,7 @@ function announceOwner(
      bus: TabMailBus;
      ensureAccount?: (account: {
        accountId: string;
@@ -1937,10 +1943,10 @@ index 000000000..10793e0c0
 +volumes:
 +  thunderbird-db:
 diff --git a/packages/mail-core/src/engine.ts b/packages/mail-core/src/engine.ts
-index 44187ae74..617a8eb5d 100644
+index 652ce6625..8a77fcb32 100644
 --- a/packages/mail-core/src/engine.ts
 +++ b/packages/mail-core/src/engine.ts
-@@ -104,7 +104,7 @@ export type MailDiagnostics = {
+@@ -106,7 +106,7 @@ export type MailDiagnostics = {
  
  /** How far one account's local mailbox may lag its provider. */
  export type MailSyncFreshness = {
@@ -1994,7 +2000,7 @@ index 3bc4b289c..cf81fdcfb 100644
        newestInboxMessageAtMs: number | null;
      }>
 diff --git a/packages/mail-core/src/protocol/mail-ipc-client.ts b/packages/mail-core/src/protocol/mail-ipc-client.ts
-index 14b29732c..32b3601bc 100644
+index c934ce3cb..409e83207 100644
 --- a/packages/mail-core/src/protocol/mail-ipc-client.ts
 +++ b/packages/mail-core/src/protocol/mail-ipc-client.ts
 @@ -9,7 +9,7 @@ export function createMailIpcClient(
@@ -2007,10 +2013,10 @@ index 14b29732c..32b3601bc 100644
  ): MailClient & { inspect(): Promise<unknown> } {
    const requestId = options.requestId ?? defaultRequestId;
 diff --git a/packages/mail-sqlite/src/migrations.ts b/packages/mail-sqlite/src/migrations.ts
-index c30b9c865..666667dc8 100644
+index 0a3164059..965518998 100644
 --- a/packages/mail-sqlite/src/migrations.ts
 +++ b/packages/mail-sqlite/src/migrations.ts
-@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS profile_state (
+@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS profile_state (
  
  CREATE TABLE IF NOT EXISTS accounts (
    account_id TEXT PRIMARY KEY,
@@ -2020,10 +2026,10 @@ index c30b9c865..666667dc8 100644
    assistant_cursor TEXT
  );
 diff --git a/packages/mail-sqlite/src/store.ts b/packages/mail-sqlite/src/store.ts
-index 5089773f8..55770a5ad 100644
+index 4211bf6c6..7a39d61eb 100644
 --- a/packages/mail-sqlite/src/store.ts
 +++ b/packages/mail-sqlite/src/store.ts
-@@ -1468,7 +1468,7 @@ export async function createSqliteMailStore(
+@@ -1471,7 +1471,7 @@ export async function createSqliteMailStore(
            );
            result.push({
              accountId: String(account.account_id),
@@ -2032,7 +2038,7 @@ index 5089773f8..55770a5ad 100644
              connection: connectionStatus(account.connection),
              newestInboxMessageAtMs:
                newest[0]?.newest == null ? null : Number(newest[0].newest),
-@@ -2310,7 +2310,7 @@ async function inspectState(
+@@ -2325,7 +2325,7 @@ async function inspectState(
      revision,
      accounts: accounts.map((row) => ({
        accountId: String(row.account_id),
@@ -2041,7 +2047,7 @@ index 5089773f8..55770a5ad 100644
        generation: String(row.generation),
        assistantCursor:
          row.assistant_cursor == null ? null : String(row.assistant_cursor),
-@@ -2397,7 +2397,7 @@ async function resetAccountForGeneration(
+@@ -2412,7 +2412,7 @@ async function resetAccountForGeneration(
    tx: SqlTransaction,
    input: {
      accountId: string;
@@ -2051,10 +2057,10 @@ index 5089773f8..55770a5ad 100644
    },
  ) {
 diff --git a/turbo.json b/turbo.json
-index ae374901e..e4297b3d5 100644
+index e333807d6..346070577 100644
 --- a/turbo.json
 +++ b/turbo.json
-@@ -16,6 +16,9 @@
+@@ -17,6 +17,9 @@
          "PREVIEW_DATABASE_URL_UNPOOLED",
          "NEXTAUTH_SECRET",
          "AUTH_SECRET",
@@ -2064,7 +2070,7 @@ index ae374901e..e4297b3d5 100644
          "SCIM_CREDENTIAL_HASH_SECRET",
          "AUTH_ALLOWED_EMAILS",
          "AUTH_ALLOWED_EMAIL_DOMAINS",
-@@ -325,6 +328,9 @@
+@@ -327,6 +330,9 @@
          "MCP_ALLOW_PRIVATE_IPS",
          "DATABASE_URL",
          "AUTH_SECRET",
